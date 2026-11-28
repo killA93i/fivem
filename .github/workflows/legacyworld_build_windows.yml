@@ -1,0 +1,68 @@
+name: LegacyWorld - Build FXServer Windows (patched DLL)
+
+# Builds the Windows server from this branch (tag v1.0.0.38435 + onesync_minFrameRetention patch,
+# citizenfx/fivem#4394) and publishes the patched citizen-server-impl.dll.
+# Usage: drop the DLL into an OFFICIAL Windows server build 38435 (runtime.fivem.net artifacts, build 38435),
+# replacing the existing citizen-server-impl.dll (keep a backup).
+# Run it manually: Actions tab -> this workflow -> "Run workflow".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - name: Checkout (with submodules)
+        shell: bash
+        run: |
+          set -e
+          ROOT="C:/b/server"
+          echo "ROOT=$ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$ROOT" && cd "$ROOT"
+          git init -q .
+          git config core.symlinks true
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+          git submodule update --jobs=$(nproc --all) --init --depth=1
+
+      - name: Prebuild and generate solution
+        shell: bash
+        run: |
+          set -e
+          cd "$ROOT"
+          ./prebuild.cmd
+          pwsh ./fxd.ps1 gen -game server
+
+      - name: Compile (MSBuild)
+        shell: bash
+        run: |
+          cd "$ROOT/code/build/server/windows"
+          MSBUILD="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | head -n1)"
+          echo "Using $MSBUILD"
+          "$MSBUILD" CitizenMP.sln -t:build -restore -p:RestorePackagesConfig=true -p:preferredtoolarchitecture=x64 -p:configuration=release -maxcpucount:4 -v:q -fl1 "-flp1:logfile=errors.log;errorsonly"
+          ERR=$?
+          if [ $ERR -ne 0 ]; then echo "::error::MSBuild failed ($ERR)"; cat errors.log; exit $ERR; fi
+
+      - name: Collect patched DLL
+        shell: bash
+        run: |
+          set -e
+          mkdir -p out
+          DLL=$(find "$ROOT/code/bin" -path '*release*' -name 'citizen-server-impl.dll' | head -n1)
+          test -n "$DLL"
+          cp "$DLL" out/
+          cp "${DLL%.dll}.pdb" out/ 2>/dev/null || true
+          ls -l out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: citizen-server-impl-38435-legacyworld
+          path: out/*
+          retention-days: 90

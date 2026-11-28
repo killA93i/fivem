@@ -1377,6 +1377,21 @@ inline bool ShouldUseWorstCaseFrameBacklog(const std::chrono::milliseconds now, 
 	return now > lastSeen && (now - lastSeen) > 5s;
 }
 
+// LegacyWorld patch (citizenfx/fivem#4394): `onesync_minFrameRetention <seconds>` keeps at least
+// that many seconds of frames for every client, so a client that falls behind for a while
+// (but keeps sending packets) can recover instead of being dropped with
+// "Timed out after 60 seconds (1, ...)" / "(2)". 0 = official behavior. Capped at the worst-case backlog (~60s).
+inline size_t GetMinFrameRetentionBacklog(const int seconds)
+{
+	if (seconds <= 0)
+	{
+		return 0;
+	}
+
+	const size_t frames = static_cast<size_t>(seconds) * 1000 / 15; // same 15ms/frame basis as maxSavedClientFramesWorstCase
+	return std::min<size_t>(frames, maxSavedClientFramesWorstCase);
+}
+
 struct GameStateClientData
 {
 	rl::MessageBuffer ackBuffer{ 16384 };

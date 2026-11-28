@@ -93,6 +93,10 @@ std::shared_ptr<ConVar<fx::OneSyncState>> g_oneSyncVar;
 std::shared_ptr<ConVar<bool>> g_oneSyncPopulation;
 std::shared_ptr<ConVar<bool>> g_oneSyncARQ;
 
+// LegacyWorld patch (citizenfx/fivem#4394)
+static std::shared_ptr<ConVar<int>> g_oneSyncMinFrameRetentionVar;
+static int g_oneSyncMinFrameRetention = 0;
+
 static std::shared_ptr<ConVar<bool>> g_networkedSoundsEnabledVar;
 static bool g_networkedSoundsEnabled;
 
@@ -2002,6 +2006,9 @@ void ServerGameState::Tick(fx::ServerInstanceBase* instance)
 				{
 					thisMaxBacklog = maxSavedClientFramesWorstCase;
 				}
+
+				// LegacyWorld patch: honor onesync_minFrameRetention
+				thisMaxBacklog = std::max(thisMaxBacklog, GetMinFrameRetentionBacklog(g_oneSyncMinFrameRetention));
 
 				// gradually remove if needed
 				thisMaxBacklog = std::max(thisMaxBacklog, clientDataUnlocked->frameStates.size() - 2);
@@ -7991,6 +7998,7 @@ static InitFunction initFunction([]()
 		g_oneSyncVar = instance->AddVariable<fx::OneSyncState>("onesync", ConVar_Internal, fx::OneSyncState::On);
 		g_oneSyncPopulation = instance->AddVariable<bool>("onesync_population", ConVar_ReadOnly, true);
 		g_oneSyncARQ = instance->AddVariable<bool>("onesync_automaticResend", ConVar_None, false);
+		g_oneSyncMinFrameRetentionVar = instance->AddVariable<int>("onesync_minFrameRetention", ConVar_None, 0, &g_oneSyncMinFrameRetention);
 
 		// .. to infinity?
 		g_oneSyncBigMode = instance->AddVariable<bool>("onesync_enableInfinity", ConVar_Internal, true);

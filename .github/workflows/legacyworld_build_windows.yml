@@ -31,10 +31,20 @@ jobs:
           git checkout -q FETCH_HEAD
           git submodule update --jobs=$(nproc --all) --init --depth=1
 
+      - name: Set up Python 3.11 (node-gyp needs distutils)
+        id: py
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Prebuild and generate solution
         shell: bash
+        env:
+          npm_config_python: ${{ steps.py.outputs.python-path }}
+          PYTHON: ${{ steps.py.outputs.python-path }}
         run: |
           set -e
+          "$PYTHON" -m pip install --quiet setuptools
           cd "$ROOT"
           ./prebuild.cmd
           pwsh ./fxd.ps1 gen -game server

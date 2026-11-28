@@ -55,7 +55,12 @@ jobs:
           cd "$ROOT/code/build/server/windows"
           MSBUILD="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | head -n1)"
           echo "Using $MSBUILD"
-          "$MSBUILD" CitizenMP.sln -t:build -restore -p:RestorePackagesConfig=true -p:preferredtoolarchitecture=x64 -p:configuration=release -maxcpucount:4 -v:q -fl1 "-flp1:logfile=errors.log;errorsonly"
+          # Official builds target Windows SDK 10.0.22000.0, which is not on GitHub runners:
+          # use the newest installed SDK instead.
+          SDK=$(ls "/c/Program Files (x86)/Windows Kits/10/Include" | grep -E '^10\.0\.[0-9]+\.0$' | sort -t. -k3 -n | tail -n1)
+          echo "Using Windows SDK $SDK"
+          test -n "$SDK"
+          "$MSBUILD" CitizenMP.sln -p:WindowsTargetPlatformVersion=$SDK -t:build -restore -p:RestorePackagesConfig=true -p:preferredtoolarchitecture=x64 -p:configuration=release -maxcpucount:4 -v:q -fl1 "-flp1:logfile=errors.log;errorsonly"
           ERR=$?
           if [ $ERR -ne 0 ]; then echo "::error::MSBuild failed ($ERR)"; cat errors.log; exit $ERR; fi
 

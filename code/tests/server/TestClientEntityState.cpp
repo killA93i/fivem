@@ -73,3 +73,12 @@ TEST_CASE("Worst-case frame retention uses elapsed client silence")
 	REQUIRE(fx::ShouldUseWorstCaseFrameBacklog(now, now - 5001ms));
 	REQUIRE_FALSE(fx::ShouldUseWorstCaseFrameBacklog(now, now + 1s));
 }
+
+TEST_CASE("onesync_minFrameRetention converts seconds to a capped frame backlog")
+{
+	REQUIRE(fx::GetMinFrameRetentionBacklog(0) == 0);
+	REQUIRE(fx::GetMinFrameRetentionBacklog(-5) == 0);
+	REQUIRE(fx::GetMinFrameRetentionBacklog(30) == 2000);
+	REQUIRE(fx::GetMinFrameRetentionBacklog(60) == fx::maxSavedClientFramesWorstCase);
+	REQUIRE(fx::GetMinFrameRetentionBacklog(600) == fx::maxSavedClientFramesWorstCase);
+}

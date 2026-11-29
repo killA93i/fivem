@@ -1,9 +1,9 @@
 name: LegacyWorld - Build FXServer Windows (patched DLL)
 
 # Builds the Windows server from this branch (tag v1.0.0.38435 + onesync_minFrameRetention patch,
-# citizenfx/fivem#4394) and publishes the patched citizen-server-impl.dll.
+# citizenfx/fivem#4394) and publishes the patched citizen-server-state-fivesv.dll.
 # Usage: drop the DLL into an OFFICIAL Windows server build 38435 (runtime.fivem.net artifacts, build 38435),
-# replacing the existing citizen-server-impl.dll (keep a backup).
+# replacing the existing citizen-server-state-fivesv.dll (keep a backup).
 # Run it manually: Actions tab -> this workflow -> "Run workflow".
 
 on:
@@ -69,7 +69,8 @@ jobs:
         run: |
           set -e
           mkdir -p out
-          DLL=$(find "$ROOT/code/bin" -path '*release*' -name 'citizen-server-impl.dll' | head -n1)
+          # ServerGameState.cpp (OneSync + onesync_minFrameRetention) is built into citizen-server-state-fivesv.dll
+          DLL=$(find "$ROOT/code/bin" -path '*release*' -name 'citizen-server-state-fivesv.dll' | head -n1)
           test -n "$DLL"
           cp "$DLL" out/
           cp "${DLL%.dll}.pdb" out/ 2>/dev/null || true
@@ -78,6 +79,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: citizen-server-impl-38435-legacyworld
+          name: citizen-server-state-fivesv-38435-legacyworld
           path: out/*
           retention-days: 90

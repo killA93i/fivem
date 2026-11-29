@@ -1,9 +1,9 @@
 name: LegacyWorld - Build FXServer Windows (patched DLL)
 
-# Builds the Windows server from this branch (tag v1.0.0.38435 + onesync_minFrameRetention patch,
-# citizenfx/fivem#4394) and publishes the patched citizen-server-impl.dll.
-# Usage: drop the DLL into an OFFICIAL Windows server build 38435 (runtime.fivem.net artifacts, build 38435),
-# replacing the existing citizen-server-impl.dll (keep a backup).
+# Builds the Windows server from this branch (tag v1.0.0.38781 + onesync_minFrameRetention patch,
+# citizenfx/fivem#4394) and publishes the patched citizen-server-state-fivesv.dll.
+# Usage: drop the DLL into an OFFICIAL Windows server build 38781 (runtime.fivem.net artifacts, build 38781),
+# replacing the existing citizen-server-state-fivesv.dll (keep a backup).
 # Run it manually: Actions tab -> this workflow -> "Run workflow".
 
 on:
@@ -31,10 +31,20 @@ jobs:
           git checkout -q FETCH_HEAD
           git submodule update --jobs=$(nproc --all) --init --depth=1
 
+      - name: Set up Python 3.11 (node-gyp needs distutils)
+        id: py
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Prebuild and generate solution
         shell: bash
+        env:
+          npm_config_python: ${{ steps.py.outputs.python-path }}
+          PYTHON: ${{ steps.py.outputs.python-path }}
         run: |
           set -e
+          "$PYTHON" -m pip install --quiet setuptools
           cd "$ROOT"
           ./prebuild.cmd
           pwsh ./fxd.ps1 gen -game server
@@ -45,7 +55,12 @@ jobs:
           cd "$ROOT/code/build/server/windows"
           MSBUILD="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | head -n1)"
           echo "Using $MSBUILD"
-          "$MSBUILD" CitizenMP.sln -t:build -restore -p:RestorePackagesConfig=true -p:preferredtoolarchitecture=x64 -p:configuration=release -maxcpucount:4 -v:q -fl1 "-flp1:logfile=errors.log;errorsonly"
+          # Official builds target Windows SDK 10.0.22000.0, which is not on GitHub runners:
+          # use the newest installed SDK instead.
+          SDK=$(ls "/c/Program Files (x86)/Windows Kits/10/Include" | grep -E '^10\.0\.[0-9]+\.0$' | sort -t. -k3 -n | tail -n1)
+          echo "Using Windows SDK $SDK"
+          test -n "$SDK"
+          "$MSBUILD" CitizenMP.sln -p:WindowsTargetPlatformVersion=$SDK -t:build -restore -p:RestorePackagesConfig=true -p:preferredtoolarchitecture=x64 -p:configuration=release -maxcpucount:4 -v:q -fl1 "-flp1:logfile=errors.log;errorsonly"
           ERR=$?
           if [ $ERR -ne 0 ]; then echo "::error::MSBuild failed ($ERR)"; cat errors.log; exit $ERR; fi
 
@@ -54,7 +69,8 @@ jobs:
         run: |
           set -e
           mkdir -p out
-          DLL=$(find "$ROOT/code/bin" -path '*release*' -name 'citizen-server-impl.dll' | head -n1)
+          # ServerGameState.cpp (OneSync + onesync_minFrameRetention) is built into citizen-server-state-fivesv.dll
+          DLL=$(find "$ROOT/code/bin" -path '*release*' -name 'citizen-server-state-fivesv.dll' | head -n1)
           test -n "$DLL"
           cp "$DLL" out/
           cp "${DLL%.dll}.pdb" out/ 2>/dev/null || true
@@ -63,6 +79,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: citizen-server-impl-38435-legacyworld
+          name: citizen-server-state-fivesv-38781-legacyworld
           path: out/*
           retention-days: 90
